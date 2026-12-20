@@ -2562,30 +2562,13 @@
             </div>
             <button class="btn btn-cta submit" type="submit"><svg class="ico">
                 <use href="#i-send" />
-              </svg>Request Viewing &amp; Lock In Slot</button>
+              </svg><span id="submitLabel">Continue to Stripe Checkout (€80)</span></button>
           </form>
           <div class="redirecting" id="redir" hidden role="status" aria-live="polite">
             <div class="spinner" aria-hidden="true"></div>
             <p>Redirecting you to secure Stripe Checkout...</p>
           </div>
           <div class="payerr" id="payerr" hidden>Online payment is temporarily unavailable. Please contact us directly to complete your booking.</div>
-          <div class="confirm" id="confirm" tabindex="-1" aria-live="polite">
-            <svg class="tick" viewBox="0 0 84 84">
-              <circle cx="42" cy="42" r="36" />
-              <path d="M26 43l11 11 21-23" />
-            </svg>
-            <h2>You Checked Off Finding a Room — Payment Confirmed</h2>
-            <p id="cthanks"></p>
-            <div class="sum" id="csum"></div>
-            <div class="next">
-              <h4>What happens next</h4>
-              <ul>
-                <li><svg class="ico"><use href="#i-check-circle" /></svg>We will contact you via WhatsApp and email within 2 hours to confirm your viewing times.</li>
-                <li><svg class="ico"><use href="#i-check-circle" /></svg>We then contact each landlord in Italian and schedule your viewings.</li>
-              </ul>
-            </div>
-            <button class="btn btn-out" id="again" type="button">Submit Another Request</button>
-          </div>
         </div>
       </div>
     </section>
@@ -3019,14 +3002,14 @@
        Create one Payment Link per package in the Stripe Dashboard (Payment Links > New),
        then paste each https://buy.stripe.com/... URL below. */
     const STRIPE_LINKS = {
-      1: 'https://buy.stripe.com/test_aFa28sc948sT6VE3dp3ZK01',
-      2: 'https://buy.stripe.com/test_dRmcN6gpk10rfsa15h3ZK02',
-      3: 'https://buy.stripe.com/test_00w5kE2yu38z3Jsg0b3ZK03'
+      50: 'https://buy.stripe.com/test_aFa28sc948sT6VE3dp3ZK01',
+      80: 'https://buy.stripe.com/test_dRmcN6gpk10rfsa15h3ZK02',
+      100: 'https://buy.stripe.com/test_00w5kE2yu38z3Jsg0b3ZK03'
     };
-    function stripeUrl(n, email) {
-      const u = STRIPE_LINKS[n];
+    function stripeUrl(price, email) {
+      const u = STRIPE_LINKS[price];
       if (!u || u.includes('REPLACE_WITH')) return null;
-      return u + (u.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(email) + '&client_reference_id=' + encodeURIComponent('pkg' + n + '-' + Date.now());
+      return u + (u.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(email) + '&client_reference_id=' + encodeURIComponent('eur' + price + '-' + Date.now());
     }
 
 
@@ -3069,14 +3052,15 @@
 
     /* package + role */
     let pkg = null, role = 'Student';
-    function setPkg(n) { pkg = n; $$('[data-pkg-opt]').forEach(b => { const on = b.dataset.pkgOpt === String(n); b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }); $('[data-f=pkg]').classList.remove('has-err') }
+    const PRICES = { 1: 50, 2: 80, 3: 100 };
+    function setPkg(n) { pkg = n; { const sl = $('#submitLabel'); if (sl) sl.textContent = 'Continue to Stripe Checkout (€' + PRICES[n] + ')'; } $$('[data-pkg-opt]').forEach(b => { const on = b.dataset.pkgOpt === String(n); b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }); $('[data-f=pkg]').classList.remove('has-err') }
     $$('[data-pkg-opt]').forEach(b => b.onclick = () => setPkg(b.dataset.pkgOpt));
     $$('[data-pkg]').forEach(b => b.onclick = () => { setPkg(b.dataset.pkg); $('#booking').scrollIntoView({ behavior: 'smooth' }) });
     $$('[data-role]').forEach(b => b.onclick = () => { $$('[data-role]').forEach(x => x.classList.remove('on')); b.classList.add('on'); role = b.dataset.role });
     setPkg(2);
 
     /* form */
-    const form = $('#form'), conf = $('#confirm');
+    const form = $('#form');
     const PENDING_KEY = 'roomchecked_pending_booking';
 
     /* WhatsApp country code */
@@ -3099,10 +3083,11 @@
       const first = Object.keys(bad).find(k => bad[k]);
       if (first) { $('[data-f=' + first + ']').scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
       const label = $(`[data-pkg-opt="${pkg}"]`).dataset.label;
-      const price = { 1: 50, 2: 80, 3: 100 }[pkg];
-      const surl = stripeUrl(pkg, v.email);
+      const price = PRICES[pkg];
+      const surl = stripeUrl(price, v.email);
       if (!surl) { $('#payerr').hidden = false; return }
-      const booking = { name: v.name, role: role, campus: v.uni, packageId: Number(pkg), package: label, price: price, format: v.fmt, links: v.links, email: v.email, whatsapp: v.wa, savedAt: Date.now() };
+      const urls = v.links.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+      const booking = { name: v.name, role: role, campus: v.uni, packageLabel: label, price: price, format: v.fmt, urls: urls, email: v.email, whatsapp: v.wa, savedAt: Date.now() };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(booking)) } catch (err) { }
       $('#payerr').hidden = true;
       form.style.display = 'none'; $('#redir').hidden = false;
@@ -3111,28 +3096,9 @@
     });
     $$('.inp,.sel,.ta').forEach(i => i.addEventListener('input', () => i.closest('.fg').classList.remove('has-err')));
     $('#agree').onchange = e => e.target.closest('.fg').classList.remove('has-err');
-    $('#again').onclick = () => { form.reset(); ccOther.hidden = true; setPkg(2); role = 'Student'; $$('[data-role]').forEach((x, i) => x.classList.toggle('on', i === 0)); conf.classList.remove('show'); form.style.display = ''; $('#redir').hidden = true; $('#booking').scrollIntoView({ behavior: 'smooth' }) };
+    /* If the visitor returns with Back from Stripe, restore the form */
+    window.addEventListener('pageshow', ev => { if (ev.persisted) { $('#redir').hidden = true; form.style.display = '' } });
 
-    /* Stripe return: show confirmation ONLY when redirected back with ?paid=true */
-    window.addEventListener('pageshow', ev => { if (ev.persisted && !conf.classList.contains('show')) { $('#redir').hidden = true; form.style.display = '' } });
-    (function () {
-      if (new URLSearchParams(window.location.search).get('paid') !== 'true') return;
-      let b = null;
-      try { b = JSON.parse(localStorage.getItem(PENDING_KEY)) } catch (err) { }
-      const first = b && b.name ? b.name.split(' ')[0] : '';
-      $('#cthanks').textContent = (first ? 'Thank you, ' + first + '. ' : 'Thank you. ') + 'Your payment has been received and your booking is confirmed.';
-      const rows = b ? [
-        ['Paid package', b.package + ' (total paid: €' + b.price + ')'],
-        ['University campus', b.campus],
-        ['Viewing format', b.format],
-        ['Listing links', b.links]
-      ] : [['Payment', 'Received. Our team will match it to your booking request.']];
-      $('#csum').innerHTML = rows.map(r => '<div><b>' + esc(r[0]) + '</b><span>' + esc(String(r[1] || '')) + '</span></div>').join('');
-      form.style.display = 'none'; $('#redir').hidden = true; conf.classList.add('show');
-      setTimeout(() => { $('#booking').scrollIntoView({ behavior: 'smooth' }); conf.focus({ preventScroll: true }) }, 300);
-      window.history.replaceState({}, document.title, window.location.pathname);
-      try { localStorage.removeItem(PENDING_KEY) } catch (err) { }
-    })();
 
     /* cookies */
     const ck = $('#ck'), KEY = 'rct_cookie_consent';

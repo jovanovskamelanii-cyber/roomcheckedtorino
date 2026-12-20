@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Payment Confirmed — RoomChecked Torino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+  :root{--salvia:#97ACC8;--gray:#B6BFC1;--ink:#051230}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Poppins',system-ui,sans-serif;background:var(--salvia);color:var(--ink);line-height:1.65;min-height:100vh;display:flex;flex-direction:column}
+  header{background:var(--ink);padding:18px 28px}
+  header a{color:#fff;font-weight:700;font-size:1.2rem;text-decoration:none}
+  main{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 20px}
+  .card{background:#fff;border:1px solid rgba(5,18,48,.15);border-radius:20px;box-shadow:0 18px 56px rgba(5,18,48,.22);max-width:720px;width:100%;padding:48px 40px;text-align:center}
+  .tick{width:84px;height:84px;margin:0 auto 20px}
+  .tick circle,.tick path{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:200;stroke-dashoffset:200;animation:draw .7s .1s forwards}
+  .tick path{animation-delay:.7s;animation-duration:.5s}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  h1{font-size:clamp(1.5rem,3.4vw,2.1rem);line-height:1.25;margin-bottom:12px}
+  .lead{opacity:.85;max-width:520px;margin:0 auto 24px}
+  .sum{background:rgba(151,172,200,.35);border-radius:12px;padding:20px 24px;text-align:left;margin-bottom:24px;font-size:.9rem}
+  .sum div{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid rgba(5,18,48,.15)}
+  .sum div:last-child{border:none}
+  .sum b{min-width:150px;font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;padding-top:2px}
+  .sum span{word-break:break-word}
+  .notice{background:var(--gray);border-left:4px solid var(--ink);border-radius:0 10px 10px 0;padding:16px 18px;text-align:left;font-size:.92rem;margin-bottom:28px}
+  .btn{display:inline-block;background:var(--ink);color:#fff;padding:14px 28px;border-radius:10px;font-weight:700;text-decoration:none;font-size:.95rem}
+  .btn:hover{background:#1B2B55}
+  footer{background:var(--ink);color:rgba(255,255,255,.7);text-align:center;font-size:.78rem;padding:18px}
+  @media(max-width:600px){.card{padding:32px 20px}.sum div{flex-direction:column;gap:2px}}
+</style>
+</head>
+<body>
+<header><a href="index.html">RoomChecked Torino</a></header>
+<main>
+  <section class="card" aria-live="polite">
+    <svg class="tick" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36"/><path d="M26 43l11 11 21-23"/></svg>
+    <h1>You Checked Off Finding a Room — Payment Confirmed</h1>
+    <p class="lead" id="lead">Thank you. Your payment has been received.</p>
+    <div class="sum" id="sum" hidden></div>
+    <div class="notice">We will contact you via WhatsApp and email within 2 hours to confirm your viewing times.</div>
+    <a class="btn" href="index.html">Back to RoomChecked Torino</a>
+  </section>
+</main>
+<footer>RoomChecked Torino is an independent viewing assistant, not a real estate agency (Legge 39/1989).</footer>
+<script>
+(function () {
+  var KEY = 'roomchecked_pending_booking', data = null;
+  try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (data && typeof data === 'object') {
+    var first = data.name ? String(data.name).split(' ')[0] : '';
+    document.getElementById('lead').textContent = (first ? 'Thank you, ' + first + '. ' : 'Thank you. ') + 'Your payment has been received and your booking is confirmed.';
+    var sum = document.getElementById('sum');
+    function row(label, value) {
+      if (!value) return;
+      var d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+      b.textContent = label; s.textContent = value; d.appendChild(b); d.appendChild(s); sum.appendChild(d);
+    }
+    row('Name', data.name);
+    row('Role', data.role);
+    row('Package', data.packageLabel || (data.price ? '€' + data.price : ''));
+    row('Campus', data.campus);
+    row('Viewing format', data.format);
+    if (Array.isArray(data.urls) && data.urls.length) row('Submitted listings', data.urls.join(', '));
+    if (sum.children.length) sum.hidden = false;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>

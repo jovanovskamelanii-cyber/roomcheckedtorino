@@ -2593,7 +2593,7 @@
               <li><span class="gi"><svg class="ico">
                     <use href="#i-send" />
                   </svg></span>
-                <div><b>Email Inquiries</b><a href="#contact">[roomcheckedtorino@gmail.com]</a><span class="d">Ideal for
+                <div><b>Email Inquiries</b><a href="mailto:roomcheckedtorino@gmail.com">roomcheckedtorino@gmail.com</a><span class="d">Ideal for
                     parents and detailed relocation questions.</span></div>
               </li>
               <li><span class="gi"><svg class="ico">
@@ -2634,6 +2634,7 @@
                   <use href="#i-send" />
                 </svg>Send Message</button>
             </form>
+            <div class="payerr" id="cerr" hidden role="alert">Sorry, your message could not be sent. Please email us directly at <a href="mailto:roomcheckedtorino@gmail.com">roomcheckedtorino@gmail.com</a>.</div>
             <div class="cnotice" id="cnotice" tabindex="-1" aria-live="polite">
               <svg class="ico" style="width:40px;height:40px">
                 <use href="#i-check-circle" />
@@ -2884,7 +2885,7 @@
             </svg><span><b>Location:</b> Turin (TO), Italy</span></li>
           <li><svg class="ico">
               <use href="#i-check" />
-            </svg><span><b>Contact Email:</b> [roomcheckedtorino@gmail.com]</span></li>
+            </svg><span><b>Contact Email:</b> roomcheckedtorino@gmail.com</span></li>
         </ul>
         <h3>2. Data We Collect</h3>
         <p>We collect only the personal data strictly necessary to deliver your viewing service:</p>
@@ -2946,7 +2947,7 @@
         </ul>
         <h3>6. Your Rights Under GDPR</h3>
         <p>You have the right to access, rectify, erase ("right to be forgotten"), restrict processing, or request
-          portability of your personal data at any time by emailing [your-email@roomcheckedtorino.it]. You also have the
+          portability of your personal data at any time by emailing roomcheckedtorino@gmail.com. You also have the
           right to lodge a complaint with the Italian Data Protection Authority (Garante per la protezione dei dati
           personali — www.garanteprivacy.it).</p>
         <h3>7. Cookie Declaration</h3>
@@ -2997,6 +2998,13 @@
   </div>
 
   <script>
+    const FORMSPREE_URL = 'https://formspree.io/f/YOUR_FORMSPREE_ID';
+    async function sendToFormspree(payload) {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        return await fetch(FORMSPREE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+      } finally { clearTimeout(t) }
+    }
     const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
     /* Stripe Payment Links (hosted checkout, no secret keys on this site).
        Create one Payment Link per package in the Stripe Dashboard (Payment Links > New),
@@ -3075,7 +3083,7 @@
     ccSel.addEventListener('change', () => { const o = ccSel.value === 'other'; ccOther.hidden = !o; if (o) ccOther.focus(); $('[data-f=wa]').classList.remove('has-err') });
     [ccOther, $('#wa')].forEach(el => el.addEventListener('input', () => $('[data-f=wa]').classList.remove('has-err')));
     const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    form.addEventListener('submit', e => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
       const v = { uni: $('#uni').value, links: $('#links').value.trim(), name: $('#name').value.trim(), email: $('#email').value.trim(), wa: waFull(), agree: $('#agree').checked, fmt: $('#fmt').value };
       const bad = { uni: !v.uni, pkg: !pkg, links: !v.links, name: !v.name, email: !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email), wa: !waValid(), agree: !v.agree, fmt: !v.fmt };
@@ -3092,6 +3100,11 @@
       $('#payerr').hidden = true;
       form.style.display = 'none'; $('#redir').hidden = false;
       $('#booking').scrollIntoView({ behavior: 'smooth' });
+      try {
+        if (!FORMSPREE_URL.includes('YOUR_FORMSPREE_ID')) {
+          await sendToFormspree({ formType: 'New Booking (Pending Stripe Payment)', name: v.name, role: role, package: label, price: '€' + price, campus: v.uni, viewingFormat: v.fmt, email: v.email, whatsapp: v.wa, listings: urls.join('\n') });
+        }
+      } catch (err) { /* never block the Stripe redirect */ }
       window.location.href = surl;
     });
     $$('.inp,.sel,.ta').forEach(i => i.addEventListener('input', () => i.closest('.fg').classList.remove('has-err')));
@@ -3122,13 +3135,23 @@
     })();
     /* contact form */
     const cform = $('#cform'), cnotice = $('#cnotice');
-    cform.addEventListener('submit', e => {
+    cform.addEventListener('submit', async e => {
       e.preventDefault();
       const v = { cname: $('#cname').value.trim(), creach: $('#creach').value.trim(), ctopic: $('#ctopic').value, cmsg: $('#cmsg').value.trim() };
       const bad = { cname: !v.cname, creach: v.creach.length < 5, ctopic: !v.ctopic, cmsg: !v.cmsg };
       Object.keys(bad).forEach(k => $('[data-f=' + k + ']').classList.toggle('has-err', bad[k]));
       if (Object.values(bad).some(Boolean)) return;
-      cform.style.display = 'none'; cnotice.classList.add('show'); cnotice.focus({ preventScroll: true });
+      const btn = $('#cform button[type=submit]'), btnHtml = btn.innerHTML, cerr = $('#cerr');
+      cerr.hidden = true; btn.disabled = true; btn.textContent = 'Sending...';
+      try {
+        const res = await sendToFormspree({ formType: 'Contact Us Question', name: v.cname, contact: v.creach, topic: v.ctopic, message: v.cmsg });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        cform.style.display = 'none'; cnotice.classList.add('show'); cnotice.focus({ preventScroll: true });
+      } catch (err) {
+        cerr.hidden = false;
+      } finally {
+        btn.disabled = false; btn.innerHTML = btnHtml;
+      }
     });
     $$('#cform .inp,#cform .sel,#cform .ta').forEach(i => i.addEventListener('input', () => i.closest('.fg').classList.remove('has-err')));
     $('#cagain').onclick = () => { cform.reset(); cform.style.display = ''; cnotice.classList.remove('show'); };
